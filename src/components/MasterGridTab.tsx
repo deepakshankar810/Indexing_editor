@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import {
   Download,
   Trash2,
@@ -11,19 +11,33 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { SequenceRow, CLARIVATE_COLUMNS } from '../types';
-import { createInitialRows } from '../utils/sequenceProcessor';
 
 interface MasterGridTabProps {
   rows: SequenceRow[];
-  setRows: React.Dispatch<React.SetStateAction<SequenceRow[]>>;
+  onLiveRowUpdate: (updater: (prevRows: SequenceRow[]) => SequenceRow[]) => void;
+  onCommitCellEdit: (beforeRows: SequenceRow[], meta: { label: string; detail?: string }) => void;
+  onAddRow: () => void;
+  onQuickInitRows: (count: number) => void;
   onExportCSV: () => void;
   onClearGrid: () => void;
   onGoToBulkEditor: () => void;
 }
 
+interface PendingCellEdit {
+  rowId: number;
+  sequenceLabel: string;
+  columnKey: keyof SequenceRow;
+  columnLabel: string;
+  initialValue: string;
+  beforeRows: SequenceRow[];
+}
+
 export const MasterGridTab: React.FC<MasterGridTabProps> = ({
   rows,
-  setRows,
+  onLiveRowUpdate,
+  onCommitCellEdit,
+  onAddRow,
+  onQuickInitRows,
   onExportCSV,
   onClearGrid,
   onGoToBulkEditor,
@@ -33,39 +47,63 @@ export const MasterGridTab: React.FC<MasterGridTabProps> = ({
   const [showOnlyDeWarnings, setShowOnlyDeWarnings] = useState<boolean>(false);
   const [isConfirmingClear, setIsConfirmingClear] = useState(false);
 
-  // Update by stable row.id so editing while filtered always modifies the right row
-  const handleCellChange = (rowId: number, columnKey: keyof SequenceRow, value: string) => {
-    setRows((prev) =>
-      prev.map((r) => (r.id === rowId ? { ...r, [columnKey]: value } : r))
-    );
+  const pendingCellEditRef = useRef<PendingCellEdit | null>(null);
+  const latestRowsRef = useRef<SequenceRow[]>(rows);
+  latestRowsRef.current = rows;
+
+  const commitPendingCellIfDirty = () => {
+    const pending = pendingCellEditRef.current;
+    if (!pending) return;
+    pendingCellEditRef.current = null;
+
+    const currentRow = latestRowsRef.current.find((r) => r.id === pending.rowId);
+    const currentValue = currentRow ? String(currentRow[pending.columnKey] ?? '') : '';
+
+    if (currentValue !== pending.initialValue) {
+      const cleanColLabel = pending.columnLabel.replace(/\s*\(.*?\)\s*/g, '').trim();
+      const preview =
+        currentValue.length > 28 ? `${currentValue.slice(0, 28)}…` : currentValue || '(cleared)';
+      onCommitCellEdit(pending.beforeRows, {
+        label: `Edit ${pending.sequenceLabel} · ${cleanColLabel}`,
+        detail: preview,
+      });
+    }
   };
 
-  const handleAddRow = () => {
-    const nextId = rows.length > 0 ? Math.max(...rows.map((r) => r.id)) + 1 : 1;
-    const newRow: SequenceRow = {
-      id: nextId,
-      sequence: `Seq ${nextId}`,
-      sequenceStatus: 'Valid',
-      sequenceType: '',
-      moleculeType: '',
-      sequenceLocationType: '',
-      sequenceLocation: `SeqID ${nextId}`,
-      diseaseKeywords: '',
-      sequenceSpecificKeywords: '',
-      technologyFocusKeywords: '',
-      deLine: '',
-      comments: '',
-      organismName: '',
-      organismType: '',
-      internalCrossReferences: '',
-      externalCrossReferences: '',
-      featureKey: '',
-      featureStart: '',
-      featureStop: '',
-      featureQualifier: '',
-      featureLocation: '',
+  // Flush any in-progress inline cell edit if the user navigates away from the grid
+  useEffect(() => {
+    return () => {
+      commitPendingCellIfDirty();
     };
-    setRows((prev) => [...prev, newRow]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleCellFocus = (row: SequenceRow, columnKey: keyof SequenceRow, columnLabel: string) => {
+    // Commit any previous cell before starting a new one
+    if (
+      pendingCellEditRef.current &&
+      (pendingCellEditRef.current.rowId !== row.id || pendingCellEditRef.current.columnKey !== columnKey)
+    ) {
+      commitPendingCellIfDirty();
+    }
+
+    if (!pendingCellEditRef.current) {
+      pendingCellEditRef.current = {
+        rowId: row.id,
+        sequenceLabel: row.sequence || `Seq ${row.id}`,
+        columnKey,
+        columnLabel,
+        initialValue: String(row[columnKey] ?? ''),
+        beforeRows: latestRowsRef.current.map((r) => ({ ...r })),
+      };
+    }
+  };
+
+  // Live cell edit handler (updates by stable row.id)
+  const handleCellChange = (rowId: number, columnKey: keyof SequenceRow, value: string) => {
+    onLiveRowUpdate((prev) =>
+      prev.map((r) => (r.id === rowId ? { ...r, [columnKey]: value } : r))
+    );
   };
 
   const filteredRows = useMemo(() => {
@@ -183,7 +221,7 @@ export const MasterGridTab: React.FC<MasterGridTabProps> = ({
         <div className="flex items-center gap-2 shrink-0 justify-end">
           <button
             type="button"
-            onClick={handleAddRow}
+            onClick={onAddRow}
             className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md bg-white hover:bg-slate-50 dark:bg-[#161c28] dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-medium border border-slate-200 dark:border-slate-700/80 transition-colors whitespace-nowrap cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
@@ -277,7 +315,7 @@ export const MasterGridTab: React.FC<MasterGridTabProps> = ({
                     <div className="flex items-center justify-center gap-2 mt-4">
                       <button
                         type="button"
-                        onClick={() => setRows(createInitialRows(10))}
+                        onClick={() => onQuickInitRows(10)}
                         className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium cursor-pointer transition-colors"
                       >
                         <RefreshCw className="w-3.5 h-3.5" />
@@ -285,7 +323,7 @@ export const MasterGridTab: React.FC<MasterGridTabProps> = ({
                       </button>
                       <button
                         type="button"
-                        onClick={handleAddRow}
+                        onClick={onAddRow}
                         className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-md bg-white dark:bg-[#161c28] hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-medium border border-slate-200 dark:border-slate-700/80 cursor-pointer transition-colors"
                       >
                         <Plus className="w-3.5 h-3.5" />
@@ -358,7 +396,9 @@ export const MasterGridTab: React.FC<MasterGridTabProps> = ({
                               <input
                                 type="text"
                                 value={cellVal}
+                                onFocus={() => handleCellFocus(row, col.key, col.label)}
                                 onChange={(e) => handleCellChange(row.id, col.key, e.target.value)}
+                                onBlur={commitPendingCellIfDirty}
                                 className={`w-full h-9 px-2.5 bg-transparent focus:bg-white dark:focus:bg-[#161c28] focus:outline-none focus:ring-1 focus:ring-inset focus:ring-blue-500 text-xs transition-colors ${
                                   isFirstCol
                                     ? 'font-semibold text-slate-900 dark:text-slate-100'

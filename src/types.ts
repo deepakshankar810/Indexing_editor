@@ -74,3 +74,21 @@ export interface BulkEditState {
   deBase: string;
   commentsBase: string;
 }
+
+export type HistoryActionKind = 'init' | 'bulk' | 'grid' | 'cell';
+
+export interface HistoryEntry {
+  id: number;
+  label: string;
+  detail?: string;
+  kind: HistoryActionKind;
+  timestamp: number;
+  rows: SequenceRow[];
+}
+
+export interface HistoryState {
+  past: HistoryEntry[];
+  present: HistoryEntry;
+  future: HistoryEntry[];
+}
+
