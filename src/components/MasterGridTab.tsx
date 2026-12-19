@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   Download,
   Trash2,
@@ -7,7 +7,6 @@ import {
   AlertTriangle,
   FileSpreadsheet,
   ArrowRight,
-  Filter,
   X,
   RefreshCw,
 } from 'lucide-react';
@@ -34,21 +33,15 @@ export const MasterGridTab: React.FC<MasterGridTabProps> = ({
   const [showOnlyDeWarnings, setShowOnlyDeWarnings] = useState<boolean>(false);
   const [isConfirmingClear, setIsConfirmingClear] = useState(false);
 
-  // Cell edit handler
-  const handleCellChange = (rowIndex: number, columnKey: keyof SequenceRow, value: string) => {
-    setRows((prev) => {
-      const next = [...prev];
-      next[rowIndex] = {
-        ...next[rowIndex],
-        [columnKey]: value,
-      };
-      return next;
-    });
+  // Update by stable row.id so editing while filtered always modifies the right row
+  const handleCellChange = (rowId: number, columnKey: keyof SequenceRow, value: string) => {
+    setRows((prev) =>
+      prev.map((r) => (r.id === rowId ? { ...r, [columnKey]: value } : r))
+    );
   };
 
-  // Add row
   const handleAddRow = () => {
-    const nextId = rows.length + 1;
+    const nextId = rows.length > 0 ? Math.max(...rows.map((r) => r.id)) + 1 : 1;
     const newRow: SequenceRow = {
       id: nextId,
       sequence: `Seq ${nextId}`,
@@ -75,7 +68,6 @@ export const MasterGridTab: React.FC<MasterGridTabProps> = ({
     setRows((prev) => [...prev, newRow]);
   };
 
-  // Filtered rows
   const filteredRows = useMemo(() => {
     return rows.filter((row) => {
       if (showOnlyDeWarnings && row.deLine.length <= 72) {
@@ -101,7 +93,6 @@ export const MasterGridTab: React.FC<MasterGridTabProps> = ({
     });
   }, [rows, searchTerm, filterType, showOnlyDeWarnings]);
 
-  // Statistics
   const deWarningsCount = useMemo(() => {
     return rows.filter((r) => r.deLine && r.deLine.length > 72).length;
   }, [rows]);
@@ -112,18 +103,18 @@ export const MasterGridTab: React.FC<MasterGridTabProps> = ({
 
   return (
     <div className="max-w-[1440px] mx-auto space-y-4">
-      {/* Controls & Statistics Bar */}
-      <div className="bg-white dark:bg-[#0e1422] border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3 shadow-xs">
-        {/* Search & Filter */}
-        <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[280px]">
-          <div className="relative flex-1 max-w-xs">
-            <Search className="w-3.5 h-3.5 absolute left-2.5 top-2 text-slate-400 dark:text-slate-500" />
+      {/* Clean Single-Row Responsive Toolbar */}
+      <div className="bg-white dark:bg-[#111620] border border-slate-200 dark:border-slate-800/90 rounded-lg px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        {/* Search & Filters */}
+        <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+          <div className="relative flex-1 min-w-[200px] max-w-xs">
+            <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Filter sequences..."
-              className="w-full pl-8 pr-7 py-1.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700/80 rounded-md text-slate-900 dark:text-white text-xs focus:outline-none focus:border-blue-500"
+              placeholder="Filter sequences or keywords..."
+              className="w-full h-8 pl-8 pr-7 bg-slate-50 dark:bg-[#0d1118] border border-slate-200 dark:border-slate-700/80 rounded-md text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 text-xs focus:outline-none focus:bg-white dark:focus:bg-[#0d1118] focus:border-blue-500 transition-colors"
             />
             {searchTerm && (
               <button
@@ -133,72 +124,72 @@ export const MasterGridTab: React.FC<MasterGridTabProps> = ({
                   setSearchTerm('');
                 }}
                 onClick={() => setSearchTerm('')}
-                className="absolute right-2 top-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
-                title="Clear filter"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                aria-label="Clear filter"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <Filter className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
-            <select
-              value={filterType}
-              onChange={(e) => setFilterType(e.target.value)}
-              className="px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700/80 rounded-md text-slate-900 dark:text-white text-xs focus:outline-none focus:border-blue-500"
-            >
-              <option value="all">All Types</option>
-              <option value="P1">Protein (P1)</option>
-              <option value="N(DNA)">DNA (N(DNA))</option>
-              <option value="N(RNA)">RNA (N(RNA))</option>
-            </select>
-          </div>
+          <select
+            value={filterType}
+            onChange={(e) => setFilterType(e.target.value)}
+            aria-label="Filter by sequence type"
+            className="h-8 px-2.5 bg-slate-50 dark:bg-[#0d1118] border border-slate-200 dark:border-slate-700/80 rounded-md text-slate-800 dark:text-slate-200 text-xs focus:outline-none focus:border-blue-500 cursor-pointer transition-colors"
+          >
+            <option value="all">All Types</option>
+            <option value="P1">Protein (P1)</option>
+            <option value="N(DNA)">DNA (N(DNA))</option>
+            <option value="N(RNA)">RNA (N(RNA))</option>
+          </select>
 
           {deWarningsCount > 0 && (
             <button
+              type="button"
               onClick={() => setShowOnlyDeWarnings((prev) => !prev)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium border transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap ${
                 showOnlyDeWarnings
-                  ? 'bg-amber-100 border-amber-400 text-amber-900 dark:bg-amber-950 dark:border-amber-600 dark:text-amber-200'
-                  : 'bg-amber-50 text-amber-700 border-amber-200 hover:border-amber-300 dark:bg-slate-900 dark:text-amber-400 dark:border-slate-800 dark:hover:border-amber-700/60'
+                  ? 'bg-amber-100 border-amber-400 text-amber-950 dark:bg-amber-950/70 dark:border-amber-600 dark:text-amber-200'
+                  : 'bg-amber-50 text-amber-800 border-amber-200 hover:border-amber-300 dark:bg-amber-950/30 dark:text-amber-300 dark:border-amber-800/60'
               }`}
             >
-              <AlertTriangle className="w-3.5 h-3.5" />
-              <span>{deWarningsCount} over 72-char limit</span>
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+              <span className="tabular-nums">{deWarningsCount} over 72 chars</span>
             </button>
           )}
         </div>
 
-        {/* Metadata Stats */}
-        <div className="hidden lg:flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400 font-mono">
+        {/* Unboxed Inline Stats */}
+        <div className="hidden xl:flex items-center gap-2.5 text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
           <span>
-            Total: <strong className="text-slate-900 dark:text-white tabular-nums">{rows.length}</strong>
+            Total <strong className="text-slate-900 dark:text-slate-100">{rows.length}</strong>
           </span>
-          <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">&middot;</span>
+          <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">&middot;</span>
           <span>
-            P1: <strong className="text-slate-800 dark:text-slate-200 tabular-nums">{p1Count}</strong>
+            P1 <strong className="text-slate-700 dark:text-slate-300">{p1Count}</strong>
           </span>
-          <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">&middot;</span>
+          <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">&middot;</span>
           <span>
-            DNA: <strong className="text-slate-800 dark:text-slate-200 tabular-nums">{dnaCount}</strong>
+            DNA <strong className="text-slate-700 dark:text-slate-300">{dnaCount}</strong>
           </span>
-          <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">&middot;</span>
+          <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">&middot;</span>
           <span>
-            RNA: <strong className="text-slate-800 dark:text-slate-200 tabular-nums">{rnaCount}</strong>
+            RNA <strong className="text-slate-700 dark:text-slate-300">{rnaCount}</strong>
           </span>
         </div>
 
-        {/* Action Controls */}
-        <div className="flex items-center gap-2 shrink-0">
+        {/* Action Buttons */}
+        <div className="flex items-center gap-2 shrink-0 justify-end">
           <button
             type="button"
             onClick={handleAddRow}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-slate-100 hover:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-800 text-slate-700 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white text-xs font-medium border border-slate-200 dark:border-slate-800 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md bg-white hover:bg-slate-50 dark:bg-[#161c28] dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-medium border border-slate-200 dark:border-slate-700/80 transition-colors whitespace-nowrap cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Add Row</span>
           </button>
+
           <button
             type="button"
             onClick={() => {
@@ -212,22 +203,23 @@ export const MasterGridTab: React.FC<MasterGridTabProps> = ({
               }
             }}
             disabled={rows.length === 0}
-            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium border transition-colors cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-medium border transition-colors whitespace-nowrap ${
               rows.length === 0
-                ? 'opacity-40 cursor-not-allowed bg-slate-100 dark:bg-slate-900 text-slate-400 border-slate-200 dark:border-slate-800'
+                ? 'opacity-40 cursor-not-allowed bg-slate-50 dark:bg-[#0d1118] text-slate-400 border-slate-200 dark:border-slate-800'
                 : isConfirmingClear
-                ? 'bg-rose-600 text-white border-rose-700 font-semibold shadow-xs animate-pulse'
-                : 'bg-slate-100 hover:bg-rose-50 dark:bg-slate-900 dark:hover:bg-rose-950/40 text-slate-700 hover:text-rose-600 dark:text-slate-300 dark:hover:text-rose-300 border-slate-200 dark:border-slate-800 hover:border-rose-200 dark:hover:border-rose-900/60'
+                ? 'bg-rose-600 hover:bg-rose-700 text-white border-rose-700 cursor-pointer'
+                : 'bg-white hover:bg-rose-50 dark:bg-[#161c28] dark:hover:bg-rose-950/40 text-slate-700 hover:text-rose-600 dark:text-slate-200 dark:hover:text-rose-300 border-slate-200 dark:border-slate-700/80 hover:border-rose-200 dark:hover:border-rose-900/60 cursor-pointer'
             }`}
-            title={isConfirmingClear ? 'Click again to permanently clear all rows' : 'Clear all sequences from master grid'}
+            title={isConfirmingClear ? 'Click again to clear all rows' : 'Clear all rows from grid'}
           >
             <Trash2 className="w-3.5 h-3.5" />
-            <span>{isConfirmingClear ? 'Confirm Clear?' : 'Clear'}</span>
+            <span>{isConfirmingClear ? 'Confirm Clear' : 'Clear'}</span>
           </button>
+
           <button
             type="button"
             onClick={onExportCSV}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium shadow-sm transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md bg-blue-600 hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-xs font-medium transition-colors whitespace-nowrap cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Export CSV</span>
@@ -235,27 +227,30 @@ export const MasterGridTab: React.FC<MasterGridTabProps> = ({
         </div>
       </div>
 
-      {/* High-Density Data Grid */}
-      <div className="bg-white dark:bg-[#0e1422] border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden flex flex-col shadow-xs">
+      {/* High-Density 20-Column Data Grid */}
+      <div className="bg-white dark:bg-[#111620] border border-slate-200 dark:border-slate-800/90 rounded-lg overflow-hidden flex flex-col">
         <div className="overflow-x-auto max-h-[72vh] overflow-y-auto relative">
           <table className="w-full border-collapse text-xs text-left">
-            {/* Header */}
-            <thead className="sticky top-0 z-20 bg-slate-100 dark:bg-[#090d16] border-b border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-400 uppercase tracking-wider text-[11px] font-medium">
+            <thead className="sticky top-0 z-20 bg-slate-50 dark:bg-[#0d1118] border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 text-xs font-medium">
               <tr>
-                <th className="sticky left-0 z-30 bg-slate-100 dark:bg-[#090d16] px-2.5 py-2.5 border-r border-slate-200 dark:border-slate-800 text-center w-10 font-mono text-[10px]">
+                <th className="sticky left-0 z-30 bg-slate-50 dark:bg-[#0d1118] px-2.5 py-2.5 border-r border-slate-200 dark:border-slate-800 text-center w-10 font-mono text-[11px]">
                   #
                 </th>
                 {CLARIVATE_COLUMNS.map((col, idx) => (
                   <th
                     key={col.key}
-                    className={`px-2.5 py-2.5 border-r border-slate-200 dark:border-slate-800/80 whitespace-nowrap ${
+                    className={`px-2.5 py-2.5 border-r border-slate-200 dark:border-slate-800/80 whitespace-nowrap font-medium ${
                       col.width ?? 'min-w-[150px]'
-                    } ${idx === 0 ? 'sticky left-10 z-30 bg-slate-100 dark:bg-[#090d16] font-semibold text-slate-900 dark:text-slate-200' : ''}`}
+                    } ${
+                      idx === 0
+                        ? 'sticky left-10 z-30 bg-slate-50 dark:bg-[#0d1118] font-semibold text-slate-900 dark:text-slate-200'
+                        : ''
+                    }`}
                   >
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-1.5">
                       <span>{col.label}</span>
                       {col.key === 'deLine' && (
-                        <span className="text-[10px] text-slate-500 font-mono lowercase">
+                        <span className="text-[11px] text-slate-400 dark:text-slate-500 font-mono">
                           (&le;72)
                         </span>
                       )}
@@ -265,24 +260,25 @@ export const MasterGridTab: React.FC<MasterGridTabProps> = ({
               </tr>
             </thead>
 
-            {/* Body Rows */}
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-mono">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70 font-mono">
               {rows.length === 0 ? (
                 <tr>
                   <td
                     colSpan={CLARIVATE_COLUMNS.length + 1}
-                    className="py-16 text-center text-slate-500 font-sans"
+                    className="py-16 px-4 text-center text-slate-500 font-sans"
                   >
-                    <FileSpreadsheet className="w-10 h-10 mx-auto mb-3 text-slate-400 dark:text-slate-600" />
-                    <p className="font-semibold text-slate-800 dark:text-slate-200 text-sm">Master Grid is currently empty</p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-sm mx-auto">
-                      All sequences have been cleared. You can initialize a new batch or add individual sequence rows.
+                    <FileSpreadsheet className="w-8 h-8 mx-auto mb-3 text-slate-400 dark:text-slate-600" />
+                    <p className="font-semibold text-slate-800 dark:text-slate-200 text-sm">
+                      Master Grid is empty
                     </p>
-                    <div className="flex items-center justify-center gap-2.5 mt-4">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-sm mx-auto">
+                      Initialize a fresh batch of sequences or add individual rows to begin editing.
+                    </p>
+                    <div className="flex items-center justify-center gap-2 mt-4">
                       <button
                         type="button"
                         onClick={() => setRows(createInitialRows(10))}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-xs cursor-pointer transition-all"
+                        className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium cursor-pointer transition-colors"
                       >
                         <RefreshCw className="w-3.5 h-3.5" />
                         <span>Initialize 10 Sequences</span>
@@ -290,7 +286,7 @@ export const MasterGridTab: React.FC<MasterGridTabProps> = ({
                       <button
                         type="button"
                         onClick={handleAddRow}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium border border-slate-200 dark:border-slate-700 cursor-pointer transition-all"
+                        className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-md bg-white dark:bg-[#161c28] hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-medium border border-slate-200 dark:border-slate-700/80 cursor-pointer transition-colors"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         <span>Add Row</span>
@@ -302,12 +298,10 @@ export const MasterGridTab: React.FC<MasterGridTabProps> = ({
                 <tr>
                   <td
                     colSpan={CLARIVATE_COLUMNS.length + 1}
-                    className="py-16 text-center text-slate-500 font-sans"
+                    className="py-14 px-4 text-center text-slate-500 font-sans"
                   >
-                    <FileSpreadsheet className="w-8 h-8 mx-auto mb-2 text-slate-400 dark:text-slate-700" />
-                    <p className="font-medium text-slate-600 dark:text-slate-400 text-xs">No sequences match your filter</p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-600 mt-0.5">
-                      Adjust your filter query or reset filters.
+                    <p className="font-medium text-slate-700 dark:text-slate-300 text-xs">
+                      No sequences match your current filter.
                     </p>
                     <button
                       type="button"
@@ -316,9 +310,9 @@ export const MasterGridTab: React.FC<MasterGridTabProps> = ({
                         setFilterType('all');
                         setShowOnlyDeWarnings(false);
                       }}
-                      className="mt-3 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-medium cursor-pointer transition-all"
+                      className="mt-3 inline-flex items-center px-3 h-8 rounded-md bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium cursor-pointer transition-colors"
                     >
-                      <span>Reset Filters</span>
+                      Reset Filters
                     </button>
                   </td>
                 </tr>
@@ -326,26 +320,28 @@ export const MasterGridTab: React.FC<MasterGridTabProps> = ({
                 filteredRows.map((row, rIdx) => {
                   const deLength = row.deLine?.length || 0;
                   const isDeOver = deLength > 72;
+                  const rowBgClass = isDeOver
+                    ? 'bg-amber-50/60 dark:bg-amber-950/20'
+                    : rIdx % 2 === 0
+                    ? 'bg-white dark:bg-[#111620]'
+                    : 'bg-slate-50/50 dark:bg-[#0e131c]';
+                  const stickyCellBg = isDeOver
+                    ? 'bg-amber-50 dark:bg-[#1c1811]'
+                    : rIdx % 2 === 0
+                    ? 'bg-white dark:bg-[#111620]'
+                    : 'bg-slate-50 dark:bg-[#0e131c]';
 
                   return (
                     <tr
                       key={row.id}
-                      className={`hover:bg-blue-50/50 dark:hover:bg-slate-800/60 transition-colors ${
-                        isDeOver
-                          ? 'bg-amber-50/80 dark:bg-amber-950/20'
-                          : rIdx % 2 === 0
-                          ? 'bg-white dark:bg-[#0e1422]'
-                          : 'bg-slate-50/60 dark:bg-[#0b101b]'
-                      }`}
+                      className={`${rowBgClass} hover:bg-slate-100/70 dark:hover:bg-slate-800/40 transition-colors`}
                     >
-                      {/* Row Index */}
-                      <td className={`sticky left-0 z-10 px-2 py-1.5 border-r border-slate-200 dark:border-slate-800/80 text-center text-[10px] text-slate-500 tabular-nums ${
-                        rIdx % 2 === 0 ? 'bg-white dark:bg-[#0e1422]' : 'bg-slate-50 dark:bg-[#0b101b]'
-                      }`}>
+                      <td
+                        className={`sticky left-0 z-10 px-2 py-1.5 border-r border-slate-200 dark:border-slate-800/80 text-center text-[11px] text-slate-400 dark:text-slate-500 tabular-nums ${stickyCellBg}`}
+                      >
                         {rIdx + 1}
                       </td>
 
-                      {/* Columns */}
                       {CLARIVATE_COLUMNS.map((col, cIdx) => {
                         const cellVal = String(row[col.key] ?? '');
                         const isFirstCol = cIdx === 0;
@@ -354,35 +350,36 @@ export const MasterGridTab: React.FC<MasterGridTabProps> = ({
                         return (
                           <td
                             key={col.key}
-                            className={`p-0 border-r border-slate-200 dark:border-slate-800/60 align-middle ${
-                              isFirstCol ? (rIdx % 2 === 0 ? 'sticky left-10 z-10 bg-white dark:bg-[#0e1422]' : 'sticky left-10 z-10 bg-slate-50 dark:bg-[#0b101b]') : ''
+                            className={`p-0 border-r border-slate-200/80 dark:border-slate-800/60 align-middle ${
+                              isFirstCol ? `sticky left-10 z-10 ${stickyCellBg}` : ''
                             }`}
                           >
                             <div className="relative">
                               <input
                                 type="text"
                                 value={cellVal}
-                                onChange={(e) => handleCellChange(rIdx, col.key, e.target.value)}
-                                className={`w-full px-2.5 py-1.5 bg-transparent hover:bg-slate-100/70 dark:hover:bg-slate-800/50 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-1 focus:ring-blue-500 text-xs transition-colors ${
+                                onChange={(e) => handleCellChange(row.id, col.key, e.target.value)}
+                                className={`w-full h-9 px-2.5 bg-transparent focus:bg-white dark:focus:bg-[#161c28] focus:outline-none focus:ring-1 focus:ring-inset focus:ring-blue-500 text-xs transition-colors ${
                                   isFirstCol
-                                    ? 'font-semibold text-blue-600 dark:text-cyan-400'
+                                    ? 'font-semibold text-slate-900 dark:text-slate-100'
                                     : isDeCol && isDeOver
-                                    ? 'text-amber-600 dark:text-amber-400 font-medium'
-                                    : 'text-slate-800 dark:text-slate-300'
+                                    ? 'text-amber-700 dark:text-amber-400 font-medium pr-9'
+                                    : isDeCol
+                                    ? 'text-slate-800 dark:text-slate-200 pr-9'
+                                    : 'text-slate-700 dark:text-slate-300'
                                 }`}
                               />
 
-                              {/* DE Line Character Count Indicator */}
                               {isDeCol && cellVal.length > 0 && (
-                                <div
-                                  className={`absolute right-1.5 top-1.5 text-[9px] tabular-nums font-mono px-1 rounded pointer-events-none ${
+                                <span
+                                  className={`absolute right-2 top-1/2 -translate-y-1/2 text-[10px] tabular-nums font-mono pointer-events-none ${
                                     isDeOver
-                                      ? 'bg-amber-500 text-white font-bold'
+                                      ? 'text-amber-600 dark:text-amber-400 font-semibold'
                                       : 'text-slate-400 dark:text-slate-500'
                                   }`}
                                 >
                                   {cellVal.length}
-                                </div>
+                                </span>
                               )}
                             </div>
                           </td>
@@ -396,17 +393,25 @@ export const MasterGridTab: React.FC<MasterGridTabProps> = ({
           </table>
         </div>
 
-        {/* Footer info inside spreadsheet */}
-        <div className="px-3.5 py-2.5 bg-slate-50 dark:bg-[#090d16] border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-600 dark:text-slate-400 font-sans">
-          <div>
-            Showing <span className="text-slate-900 dark:text-white font-mono tabular-nums">{filteredRows.length}</span> of{' '}
-            <span className="text-slate-900 dark:text-white font-mono tabular-nums">{rows.length}</span> sequences
-          </div>
+        {/* Clean Table Footer */}
+        <div className="px-4 py-2.5 bg-slate-50 dark:bg-[#0d1118] border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400 font-sans">
+          <span>
+            Showing{' '}
+            <strong className="text-slate-800 dark:text-slate-200 font-mono tabular-nums font-medium">
+              {filteredRows.length}
+            </strong>{' '}
+            of{' '}
+            <strong className="text-slate-800 dark:text-slate-200 font-mono tabular-nums font-medium">
+              {rows.length}
+            </strong>{' '}
+            sequences
+          </span>
           <button
+            type="button"
             onClick={onGoToBulkEditor}
-            className="text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 font-medium flex items-center gap-1"
+            className="text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 font-medium inline-flex items-center gap-1 cursor-pointer"
           >
-            <span>Configure bulk values in Bulk Editor</span>
+            <span>Edit in Bulk Editor</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>

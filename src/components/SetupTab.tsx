@@ -1,15 +1,14 @@
 import React, { useState, useMemo } from 'react';
 import {
   Upload,
-  FileSpreadsheet,
   CheckCircle2,
   RefreshCw,
-  Layers,
   ArrowRight,
-  ShieldCheck,
   Search,
   ChevronDown,
   ChevronUp,
+  AlertTriangle,
+  X,
 } from 'lucide-react';
 import { parseThesaurusExcel } from '../utils/thesaurusParser';
 import { TermEntry } from '../types';
@@ -40,6 +39,7 @@ export const SetupTab: React.FC<SetupTabProps> = ({
 }) => {
   const [loadingThesaurus, setLoadingThesaurus] = useState(false);
   const [thesaurusFileName, setThesaurusFileName] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [showTermBrowser, setShowTermBrowser] = useState(false);
   const [termSearch, setTermSearch] = useState('');
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<
@@ -108,15 +108,17 @@ export const SetupTab: React.FC<SetupTabProps> = ({
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
       setLoadingThesaurus(true);
+      setUploadError(null);
       try {
         const result = await parseThesaurusExcel(file, termMap);
         setTermMap(result.termMap);
         setThesaurusFileName(file.name);
       } catch (err) {
         console.error('Failed to parse thesaurus:', err);
-        alert('Failed to parse Excel file. Please ensure it is a valid .xlsx or .xlsm file.');
+        setUploadError('Could not read the workbook. Please upload a valid .xlsx, .xlsm, or .xls thesaurus file.');
       } finally {
         setLoadingThesaurus(false);
+        e.target.value = '';
       }
     }
   };
@@ -124,66 +126,65 @@ export const SetupTab: React.FC<SetupTabProps> = ({
   const handleResetThesaurus = () => {
     setTermMap(createDefaultTermMap());
     setThesaurusFileName(null);
+    setUploadError(null);
   };
+
+  const domainRows = [
+    { label: 'Disease', detail: 'Col 7 · /activity qualifier', count: thesaurusCounts.diseaseCount },
+    { label: 'Technology Focus', detail: 'Col 9 · Biotech methods', count: thesaurusCounts.techCount },
+    { label: 'Sequence Specific', detail: 'Col 8 · CRISPR, CDRs, cDNA', count: thesaurusCounts.ssCount },
+    { label: 'Gene Symbols', detail: 'Col 8 · Gene identifiers', count: thesaurusCounts.geneCount },
+    { label: 'Protein Targets', detail: 'Col 8 · Receptors & targets', count: thesaurusCounts.proteinCount },
+    { label: 'Descriptors', detail: 'Col 9 · General qualifiers', count: thesaurusCounts.uncatCount },
+  ];
 
   return (
     <div className="max-w-[1200px] mx-auto space-y-6">
-      {/* Workbench Context Header */}
-      <div className="bg-white dark:bg-[#0e1422] border border-slate-200 dark:border-slate-800 rounded-xl p-6 shadow-xs">
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-          <div>
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-white tracking-tight">
-              Workspace Configuration
-            </h2>
-            <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 max-w-2xl leading-relaxed">
-              Initialize your patent sequence project by verifying the controlled vocabulary thesaurus dictionary or importing an existing Clarivate Geneseq sequence export file.
-            </p>
-          </div>
-          <button
-            onClick={onContinueToEditor}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-sm transition-colors shrink-0"
-          >
-            <span>Proceed to Bulk Editor</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
+      {/* Clean Page Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-1">
+        <div>
+          <h1 className="text-lg font-semibold text-slate-900 dark:text-slate-100 tracking-tight">
+            Workspace Setup
+          </h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            Load a Clarivate thesaurus workbook or configure the sequence batch size before indexing.
+          </p>
         </div>
+        <button
+          type="button"
+          onClick={onContinueToEditor}
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors self-start sm:self-auto cursor-pointer"
+        >
+          <span>Continue to Bulk Editor</span>
+          <ArrowRight className="w-3.5 h-3.5" />
+        </button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Panel 1: Controlled Thesaurus Matrix */}
-        <div className="bg-white dark:bg-[#0e1422] border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-col justify-between shadow-xs">
-          <div className="space-y-4">
-            {/* Header */}
-            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800/80 pb-3">
-              <div className="flex items-center gap-2.5">
-                <div className="p-2 bg-slate-100 dark:bg-slate-800 rounded-md text-blue-600 dark:text-cyan-400">
-                  <FileSpreadsheet className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="font-semibold text-slate-900 dark:text-white text-sm">
-                    Controlled Thesaurus Matrix
-                  </h3>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Clarivate Geneseq controlled indexing vocabulary
-                  </p>
-                </div>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left: Controlled Thesaurus */}
+        <section className="lg:col-span-7 bg-white dark:bg-[#111620] border border-slate-200 dark:border-slate-800/90 rounded-lg divide-y divide-slate-200/80 dark:divide-slate-800/80">
+          {/* Header & Upload */}
+          <div className="p-5 sm:p-6 space-y-4">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  Controlled Thesaurus Dictionary
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Synchronize controlled terms and disease activities from an official Clarivate Excel workbook.
+                </p>
               </div>
-
               {thesaurusFileName && (
                 <button
+                  type="button"
                   onClick={handleResetThesaurus}
-                  title="Reset to default core terms"
-                  className="px-2 py-1 text-[11px] text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 rounded border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors flex items-center gap-1 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white rounded-md border border-slate-200 dark:border-slate-700/80 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors shrink-0 cursor-pointer"
                 >
                   <RefreshCw className="w-3 h-3" />
                   <span>Reset</span>
                 </button>
               )}
             </div>
-
-            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-              Upload an official Clarivate thesaurus workbook (<code className="font-mono text-[11px] bg-slate-100 dark:bg-slate-800 px-1 py-0.5 rounded text-slate-700 dark:text-slate-300">.xlsx</code> / <code className="font-mono text-[11px] bg-slate-100 dark:bg-slate-800 px-1 py-0.5 rounded text-slate-700 dark:text-slate-300">.xlsm</code>) to synchronize terms and disease activities. Unlisted terms receive an automatic <code className="font-mono text-amber-600 dark:text-amber-400 text-[11px]">@</code> prefix.
-            </p>
 
             <input
               ref={fileInputRef}
@@ -193,184 +194,146 @@ export const SetupTab: React.FC<SetupTabProps> = ({
               className="hidden"
             />
 
-            {/* Upload or Active Workbook Card */}
+            {uploadError && (
+              <div className="flex items-start gap-2.5 p-3 rounded-md bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-900 dark:text-amber-200">
+                <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                <span className="flex-1">{uploadError}</span>
+                <button
+                  type="button"
+                  onClick={() => setUploadError(null)}
+                  className="text-amber-600 dark:text-amber-400 hover:opacity-75 cursor-pointer"
+                  aria-label="Dismiss error"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+
             {thesaurusFileName ? (
-              <div className="bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-lg p-3 flex items-center justify-between gap-3">
+              <div className="flex items-center justify-between gap-3 py-2.5 px-3.5 rounded-md bg-slate-50 dark:bg-[#161c28] border border-slate-200/90 dark:border-slate-800">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="p-1.5 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded shrink-0">
-                    <CheckCircle2 className="w-4 h-4" />
-                  </div>
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   <div className="min-w-0">
-                    <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                    <div className="text-xs font-medium text-slate-900 dark:text-slate-100 truncate">
                       {thesaurusFileName}
                     </div>
-                    <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-mono font-medium">
-                      {thesaurusCounts.totalLoaded.toLocaleString()} terms synced &bull; Ready for indexing
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                      {thesaurusCounts.totalLoaded.toLocaleString()} terms loaded
                     </div>
                   </div>
                 </div>
                 <button
+                  type="button"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={loadingThesaurus}
-                  className="px-2.5 py-1 text-xs font-medium text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 border border-blue-200 dark:border-blue-800/80 rounded bg-white dark:bg-slate-800 shrink-0 hover:bg-blue-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                  className="px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-md shrink-0 transition-colors cursor-pointer"
                 >
-                  {loadingThesaurus ? 'Parsing...' : 'Replace File'}
+                  {loadingThesaurus ? 'Parsing...' : 'Replace'}
                 </button>
               </div>
             ) : (
               <button
+                type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={loadingThesaurus}
-                className="w-full py-3 px-4 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 hover:border-blue-500 dark:hover:border-blue-400 bg-slate-50/70 hover:bg-slate-50 dark:bg-slate-900/60 dark:hover:bg-slate-900 transition-colors flex items-center justify-center gap-2.5 cursor-pointer text-left"
+                className="w-full py-3.5 px-4 rounded-md border border-dashed border-slate-300 dark:border-slate-700 hover:border-blue-500 dark:hover:border-blue-400 bg-slate-50/60 hover:bg-slate-50 dark:bg-[#151a25]/60 dark:hover:bg-[#151a25] transition-colors flex items-center gap-3 cursor-pointer text-left"
               >
-                <Upload className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
+                <Upload className="w-4 h-4 text-slate-400 dark:text-slate-500 shrink-0" />
                 <div className="min-w-0">
                   <div className="text-xs font-medium text-slate-800 dark:text-slate-200">
-                    {loadingThesaurus ? 'Parsing sheets...' : 'Upload Clarivate Thesaurus Workbook (.xlsx / .xlsm)'}
+                    {loadingThesaurus ? 'Parsing workbook sheets...' : 'Upload Clarivate Thesaurus Workbook (.xlsx / .xlsm)'}
                   </div>
-                  <div className="text-[11px] text-slate-500">
-                    Clarivate core dictionary active ({thesaurusCounts.totalLoaded.toLocaleString()} terms)
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    Built-in core vocabulary active ({thesaurusCounts.totalLoaded.toLocaleString()} terms). Custom terms auto-prefix with <code className="font-mono">@</code>.
                   </div>
                 </div>
               </button>
             )}
+          </div>
 
-            {/* Controlled Vocabulary Domain Breakdown (Neat 3x2 Grid) */}
-            <div className="pt-1">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                  Controlled Vocabulary Status
-                </span>
-                <span className="text-[11px] font-mono font-medium text-slate-500 dark:text-slate-400">
-                  {thesaurusCounts.totalLoaded.toLocaleString()} Total Terms
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
-                {/* Disease */}
-                <div className="bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800/80 rounded-lg p-2.5 flex items-center justify-between">
-                  <div>
-                    <div className="text-xs font-medium text-slate-700 dark:text-slate-300">Disease</div>
-                    <div className="text-[10px] text-slate-500 dark:text-slate-400">/activity qualifier</div>
-                  </div>
-                  <span className="text-xs font-bold font-mono text-emerald-600 dark:text-emerald-400">
-                    {thesaurusCounts.diseaseCount.toLocaleString()}
-                  </span>
-                </div>
-
-                {/* Tech Focus */}
-                <div className="bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800/80 rounded-lg p-2.5 flex items-center justify-between">
-                  <div>
-                    <div className="text-xs font-medium text-slate-700 dark:text-slate-300">Tech Focus</div>
-                    <div className="text-[10px] text-slate-500 dark:text-slate-400">Biotech methods</div>
-                  </div>
-                  <span className="text-xs font-bold font-mono text-cyan-600 dark:text-cyan-400">
-                    {thesaurusCounts.techCount.toLocaleString()}
-                  </span>
-                </div>
-
-                {/* Seq Specific */}
-                <div className="bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800/80 rounded-lg p-2.5 flex items-center justify-between">
-                  <div>
-                    <div className="text-xs font-medium text-slate-700 dark:text-slate-300">Seq Specific</div>
-                    <div className="text-[10px] text-slate-500 dark:text-slate-400">CRISPR, CDRs, cDNA</div>
-                  </div>
-                  <span className="text-xs font-bold font-mono text-blue-600 dark:text-blue-400">
-                    {thesaurusCounts.ssCount.toLocaleString()}
-                  </span>
-                </div>
-
-                {/* Gene Symbols */}
-                <div className="bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800/80 rounded-lg p-2.5 flex items-center justify-between">
-                  <div>
-                    <div className="text-xs font-medium text-slate-700 dark:text-slate-300">Gene Symbols</div>
-                    <div className="text-[10px] text-slate-500 dark:text-slate-400">Gene identifiers</div>
-                  </div>
-                  <span className="text-xs font-bold font-mono text-amber-600 dark:text-amber-400">
-                    {thesaurusCounts.geneCount.toLocaleString()}
-                  </span>
-                </div>
-
-                {/* Protein Targets */}
-                <div className="bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800/80 rounded-lg p-2.5 flex items-center justify-between">
-                  <div>
-                    <div className="text-xs font-medium text-slate-700 dark:text-slate-300">Protein Targets</div>
-                    <div className="text-[10px] text-slate-500 dark:text-slate-400">Receptors &amp; targets</div>
-                  </div>
-                  <span className="text-xs font-bold font-mono text-purple-600 dark:text-purple-400">
-                    {thesaurusCounts.proteinCount.toLocaleString()}
-                  </span>
-                </div>
-
-                {/* Descriptors */}
-                <div className="bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800/80 rounded-lg p-2.5 flex items-center justify-between">
-                  <div>
-                    <div className="text-xs font-medium text-slate-700 dark:text-slate-300">Descriptors</div>
-                    <div className="text-[10px] text-slate-500 dark:text-slate-400">General qualifiers</div>
-                  </div>
-                  <span className="text-xs font-bold font-mono text-slate-700 dark:text-slate-300">
-                    {thesaurusCounts.uncatCount.toLocaleString()}
-                  </span>
-                </div>
-              </div>
+          {/* Vocabulary Breakdown (Clean Hairline List — No Boxed Stat Tiles) */}
+          <div className="p-5 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                Loaded Vocabulary Breakdown
+              </span>
+              <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                {thesaurusCounts.totalLoaded.toLocaleString()} total
+              </span>
             </div>
 
-            {/* Rule Engine & Inspector Strip */}
-            <div className="bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800/80 rounded-lg p-2.5 text-[11px] space-y-1.5">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5">
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span className="text-slate-800 dark:text-slate-300 font-medium">Clarivate Rule Engine:</span>
-                  <span className="text-emerald-600 dark:text-emerald-400 font-semibold">100% Operational</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowTermBrowser(!showTermBrowser)}
-                  className="text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 font-medium flex items-center gap-1 cursor-pointer"
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 divide-y divide-slate-100 dark:divide-slate-800/70">
+              {domainRows.map((row) => (
+                <div
+                  key={row.label}
+                  className="py-2.5 flex items-baseline justify-between gap-3 sm:border-b sm:border-slate-100 sm:dark:border-slate-800/70 sm:last:border-b-0 sm:[&:nth-last-child(2)]:border-b-0"
                 >
-                  <Search className="w-3 h-3" />
-                  <span>{showTermBrowser ? 'Hide Inspector' : 'Lookup Terms'}</span>
-                  {showTermBrowser ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-                </button>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-slate-500 dark:text-slate-400 border-t border-slate-200 dark:border-slate-800/60 pt-1.5">
-                <span>Preferred Mappings: <strong className="font-mono text-blue-600 dark:text-cyan-400">{thesaurusCounts.preferredMappingCount.toLocaleString()}</strong></span>
-                <span>•</span>
-                <span>USE ALSO Links: <strong className="font-mono text-amber-600 dark:text-amber-400">{thesaurusCounts.useAlsoMappingCount.toLocaleString()}</strong></span>
-                <span>•</span>
-                <span>Activities (/act): <strong className="font-mono text-emerald-600 dark:text-emerald-400">{thesaurusCounts.activityMappingCount.toLocaleString()}</strong></span>
-                <span>•</span>
-                <span>Unlisted prefix: <strong className="font-mono text-amber-600 dark:text-amber-400">@term</strong></span>
-              </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-medium text-slate-800 dark:text-slate-200">
+                      {row.label}
+                    </div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {row.detail}
+                    </div>
+                  </div>
+                  <span className="text-xs font-mono font-semibold tabular-nums text-slate-900 dark:text-slate-100 shrink-0">
+                    {row.count.toLocaleString()}
+                  </span>
+                </div>
+              ))}
             </div>
 
-            {/* Collapsible Vocabulary Search & Inspector */}
+            {/* Mappings Meta & Inspector Toggle */}
+            <div className="pt-3 border-t border-slate-100 dark:border-slate-800/70 flex flex-wrap items-center justify-between gap-3 text-[11px] text-slate-500 dark:text-slate-400">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span>
+                  Preferred: <strong className="font-mono tabular-nums text-slate-700 dark:text-slate-300">{thesaurusCounts.preferredMappingCount.toLocaleString()}</strong>
+                </span>
+                <span className="text-slate-300 dark:text-slate-700">&middot;</span>
+                <span>
+                  USE ALSO: <strong className="font-mono tabular-nums text-slate-700 dark:text-slate-300">{thesaurusCounts.useAlsoMappingCount.toLocaleString()}</strong>
+                </span>
+                <span className="text-slate-300 dark:text-slate-700">&middot;</span>
+                <span>
+                  Activities: <strong className="font-mono tabular-nums text-slate-700 dark:text-slate-300">{thesaurusCounts.activityMappingCount.toLocaleString()}</strong>
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowTermBrowser(!showTermBrowser)}
+                className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors cursor-pointer"
+              >
+                <Search className="w-3 h-3" />
+                <span>{showTermBrowser ? 'Hide Lookup' : 'Inspect Terms'}</span>
+                {showTermBrowser ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+              </button>
+            </div>
+
+            {/* Collapsible Term Browser */}
             {showTermBrowser && (
-              <div className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-3 space-y-2.5 animate-in fade-in duration-150">
+              <div className="pt-3 space-y-3 border-t border-slate-100 dark:border-slate-800/70">
                 <div className="relative">
-                  <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" />
+                  <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-400" />
                   <input
                     type="text"
                     placeholder="Search controlled terms (e.g. cancer, CRISPR, FASL, PCR)..."
                     value={termSearch}
                     onChange={(e) => setTermSearch(e.target.value)}
-                    className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700/80 rounded pl-8 pr-3 py-1.5 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-blue-500"
+                    className="w-full h-9 bg-slate-50 dark:bg-[#0d1118] border border-slate-200 dark:border-slate-700/80 rounded-md pl-8.5 pr-3 text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:bg-white dark:focus:bg-[#0d1118] focus:border-blue-500 transition-colors"
                   />
                 </div>
 
-                {/* Category Filter Chips */}
                 <div className="flex flex-wrap gap-1">
                   {(['All', 'Disease', 'Tech', 'SS', 'Gene', 'Protein', 'Uncategorised'] as const).map((cat) => (
                     <button
                       key={cat}
                       type="button"
                       onClick={() => setSelectedCategoryFilter(cat)}
-                      className={`px-2 py-0.5 rounded text-[10px] font-medium transition-colors ${
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
                         selectedCategoryFilter === cat
-                          ? 'bg-blue-600 text-white'
-                          : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 border border-slate-200 dark:border-slate-800'
+                          ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
+                          : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-slate-200'
                       }`}
                     >
                       {cat === 'Tech'
@@ -379,121 +342,106 @@ export const SetupTab: React.FC<SetupTabProps> = ({
                         ? 'Descriptors (Col 9)'
                         : cat === 'Disease'
                         ? 'Disease (Col 7)'
+                        : cat === 'All'
+                        ? 'All'
                         : `${cat} (Col 8)`}
                     </button>
                   ))}
                 </div>
 
-                {/* Term List Table */}
-                <div className="max-h-52 overflow-y-auto border border-slate-200 dark:border-slate-800/80 rounded bg-white dark:bg-slate-900/50 divide-y divide-slate-100 dark:divide-slate-800/60 font-mono text-[11px]">
+                <div className="max-h-56 overflow-y-auto border border-slate-200 dark:border-slate-800 rounded-md bg-slate-50/50 dark:bg-[#0d1118] divide-y divide-slate-100 dark:divide-slate-800/70 text-xs">
                   {filteredTermsList.slice(0, 100).map(([lower, entry]) => (
-                    <div key={lower} className="p-2 px-2.5 flex items-center justify-between gap-2 hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                      <div className="flex flex-col min-w-0 pr-2">
-                        <div className="flex items-center gap-2">
-                          <span className="text-slate-900 dark:text-slate-100 font-sans font-medium">{entry.original}</span>
+                    <div
+                      key={lower}
+                      className="px-3 py-2 flex items-center justify-between gap-3 hover:bg-slate-100/70 dark:hover:bg-slate-800/40"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                          <span className="font-medium text-slate-900 dark:text-slate-100">{entry.original}</span>
                           {entry.activity && (
-                            <span className="text-emerald-700 dark:text-emerald-300 text-[10px] bg-emerald-50 dark:bg-emerald-950/80 border border-emerald-200 dark:border-emerald-800/60 px-1.5 py-0.2 rounded font-sans font-medium">
+                            <span className="font-mono text-[11px] text-emerald-700 dark:text-emerald-400">
                               /{entry.activity}
                             </span>
                           )}
                           {entry.preferred && entry.preferred.toLowerCase() !== entry.original.toLowerCase() && (
-                            <span className="text-blue-700 dark:text-cyan-300 text-[10px] font-sans font-medium">
-                              → Preferred: {entry.preferred}
+                            <span className="text-[11px] text-blue-600 dark:text-blue-400">
+                              &rarr; {entry.preferred}
                             </span>
                           )}
                         </div>
                         {entry.useAlso && entry.useAlso.length > 0 && (
-                          <span className="text-amber-700 dark:text-amber-400 text-[10px] font-sans font-medium pt-0.5">
-                            + Use Also: {entry.useAlso.join(', ')}
-                          </span>
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                            Use also: {entry.useAlso.join(', ')}
+                          </div>
                         )}
                       </div>
-                      <div className="flex items-center gap-1 shrink-0">
-                        {Array.from(entry.categories).map((c) => (
-                          <span
-                            key={c}
-                            className={`text-[9px] px-1.5 py-0.2 rounded font-sans uppercase font-semibold ${
-                              c === 'Disease'
-                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-800/60'
-                                : c === 'Tech'
-                                ? 'bg-cyan-50 text-cyan-700 border border-cyan-200 dark:bg-cyan-950 dark:text-cyan-300 dark:border-cyan-800/60'
-                                : c === 'Gene'
-                                ? 'bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-800/60'
-                                : c === 'Protein'
-                                ? 'bg-purple-50 text-purple-700 border border-purple-200 dark:bg-purple-950 dark:text-purple-300 dark:border-purple-800/60'
-                                : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
-                            }`}
-                          >
-                            {c === 'Uncategorised' ? 'Descriptor (Col 9)' : c === 'Tech' ? 'Tech (Col 9)' : c}
-                          </span>
-                        ))}
-                      </div>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono shrink-0">
+                        {Array.from(entry.categories)
+                          .map((c) => (c === 'Uncategorised' ? 'Descriptor' : c))
+                          .join(', ')}
+                      </span>
                     </div>
                   ))}
                   {filteredTermsList.length === 0 && (
-                    <div className="p-3 text-center text-xs text-slate-500 font-sans">
-                      No matching controlled vocabulary terms found for "{termSearch}".
+                    <div className="p-4 text-center text-xs text-slate-500">
+                      No terms found for &ldquo;{termSearch}&rdquo;.
                     </div>
                   )}
                 </div>
               </div>
             )}
           </div>
-        </div>
+        </section>
 
-        {/* Panel 2: Sequence Grid Initialization */}
-        <div className="bg-white dark:bg-[#0e1422] border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-col justify-between shadow-xs">
-          <div>
-            <div className="flex items-center gap-2.5 mb-3 border-b border-slate-200 dark:border-slate-800/80 pb-3">
-              <div className="p-2 bg-slate-100 dark:bg-slate-800 rounded-md text-emerald-600 dark:text-emerald-400">
-                <Layers className="w-4 h-4" />
-              </div>
-              <div>
-                <h3 className="font-semibold text-slate-900 dark:text-white text-sm">
-                  Initialize Master Sequence Grid
-                </h3>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Generate blank 20-column Clarivate standard template
-                </p>
-              </div>
+        {/* Right: Sequence Batch Initialization */}
+        <section className="lg:col-span-5 bg-white dark:bg-[#111620] border border-slate-200 dark:border-slate-800/90 rounded-lg divide-y divide-slate-200/80 dark:divide-slate-800/80">
+          <div className="p-5 sm:p-6 space-y-4">
+            <div>
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                Initialize Master Grid
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Generate a blank 20-column Clarivate template numbered Seq 1 through Seq N.
+              </p>
             </div>
 
-            <p className="text-xs text-slate-600 dark:text-slate-400 mb-4 leading-relaxed">
-              Specify the number of sequences in the patent (DNA, RNA, or Protein) to generate the standardized template with Seq 1 through Seq N.
-            </p>
-
-            <div className="space-y-3 mb-4">
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+            <div className="space-y-2.5">
+              <label
+                htmlFor="setup-seq-count"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+              >
                 Sequence Count
               </label>
               <div className="flex items-center gap-2">
                 <input
+                  id="setup-seq-count"
                   type="number"
                   min={1}
                   max={5000}
                   value={numSequences}
                   onChange={(e) => setNumSequences(Math.max(1, parseInt(e.target.value) || 1))}
-                  className="flex-1 px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700/80 rounded-lg text-slate-900 dark:text-white font-mono text-xs tabular-nums focus:outline-none focus:border-blue-500"
+                  className="flex-1 h-9 px-3 bg-slate-50 dark:bg-[#0d1118] border border-slate-200 dark:border-slate-700/80 rounded-md text-slate-900 dark:text-slate-100 font-mono text-xs tabular-nums focus:outline-none focus:bg-white dark:focus:bg-[#0d1118] focus:border-blue-500 transition-colors"
                 />
                 <button
+                  type="button"
                   onClick={() => onInitializeGrid(numSequences)}
-                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-white rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-700 transition-colors"
+                  className="h-9 px-4 bg-blue-600 hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-500 text-white rounded-md text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   Generate Grid
                 </button>
               </div>
 
-              {/* Presets */}
-              <div className="flex items-center gap-1.5 pt-1">
-                <span className="text-[11px] text-slate-500">Quick size:</span>
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                <span className="text-[11px] text-slate-500 dark:text-slate-400 mr-1">Presets:</span>
                 {[10, 25, 50, 100, 250].map((preset) => (
                   <button
                     key={preset}
+                    type="button"
                     onClick={() => {
                       setNumSequences(preset);
                       onInitializeGrid(preset);
                     }}
-                    className="px-2 py-0.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded text-[11px] font-mono tabular-nums border border-slate-200 dark:border-slate-800 transition-colors"
+                    className="px-2 py-1 text-[11px] font-mono tabular-nums text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800/80 dark:hover:bg-slate-700/80 rounded-md transition-colors cursor-pointer"
                   >
                     {preset}
                   </button>
@@ -502,8 +450,8 @@ export const SetupTab: React.FC<SetupTabProps> = ({
             </div>
           </div>
 
-          {/* Existing File Upload Option */}
-          <div className="mt-5 pt-3 border-t border-slate-200 dark:border-slate-800/80">
+          {/* Import Existing CSV */}
+          <div className="p-5 sm:p-6">
             <input
               ref={csvInputRef}
               type="file"
@@ -512,78 +460,67 @@ export const SetupTab: React.FC<SetupTabProps> = ({
               onChange={(e) => {
                 if (e.target.files && e.target.files[0]) {
                   onImportCSV(e.target.files[0]);
+                  e.target.value = '';
                 }
               }}
             />
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-slate-600 dark:text-slate-400">Have an exported Clarivate sequence CSV?</span>
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <div className="text-xs font-medium text-slate-800 dark:text-slate-200">
+                  Import Existing Sequence CSV
+                </div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  Load a previously exported 20-column Clarivate file.
+                </div>
+              </div>
               <button
+                type="button"
                 onClick={() => csvInputRef.current?.click()}
-                className="text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 font-medium inline-flex items-center gap-1"
+                className="h-8 px-3 rounded-md border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#161c28] hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <span>Import File</span>
-                <ArrowRight className="w-3 h-3" />
+                Import CSV
               </button>
             </div>
           </div>
 
-          {/* Active Master Grid State */}
-          <div className="mt-5 pt-3.5 border-t border-slate-200 dark:border-slate-800/80 space-y-3">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                <span className={`w-2 h-2 rounded-full ${totalSequences > 0 ? 'bg-emerald-500' : 'bg-slate-400'}`} />
-                Current Master Grid State
+          {/* Active Workspace Summary */}
+          <div className="p-5 sm:p-6 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                Active Master Grid
               </span>
-              <span className="font-mono text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-                {totalSequences > 0 ? `${totalSequences.toLocaleString()} sequences active` : '0 sequences'}
+              <span className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300">
+                {totalSequences > 0 ? `${totalSequences.toLocaleString()} rows (Seq 1–${totalSequences})` : 'Empty'}
               </span>
             </div>
 
             {totalSequences > 0 ? (
-              <div className="bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-800/60 rounded-lg p-3 space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-emerald-800 dark:text-emerald-300 font-medium">
-                    Template ready for bulk indexing &amp; curation
-                  </span>
-                  <span className="text-[10px] font-mono text-emerald-700 dark:text-emerald-400">
-                    Seq 1 – Seq {totalSequences}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2 pt-1">
+              <div className="flex items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={onContinueToEditor}
+                  className="flex-1 h-9 px-3.5 bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900 rounded-md text-xs font-medium transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <span>Open Bulk Editor</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+                {onGoToGrid && (
                   <button
-                    onClick={onContinueToEditor}
-                    className="flex-1 py-1.5 px-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold shadow-xs transition-colors flex items-center justify-center gap-1 cursor-pointer"
+                    type="button"
+                    onClick={onGoToGrid}
+                    className="h-9 px-3.5 bg-white dark:bg-[#161c28] hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700/80 text-slate-700 dark:text-slate-200 rounded-md text-xs font-medium transition-colors cursor-pointer"
                   >
-                    <span>Open Bulk Editor</span>
-                    <ArrowRight className="w-3 h-3" />
+                    View Grid
                   </button>
-                  {onGoToGrid && (
-                    <button
-                      onClick={onGoToGrid}
-                      className="py-1.5 px-3 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 rounded-lg text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
-                    >
-                      View Master Grid
-                    </button>
-                  )}
-                </div>
+                )}
               </div>
             ) : (
-              <div className="bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800/80 rounded-lg p-3 text-xs text-slate-500 dark:text-slate-400">
-                Specify sequence count above or import an exported Clarivate CSV file to populate the master sequence grid.
-              </div>
-            )}
-
-            {/* Clarivate 20-Column Standard Specification reference */}
-            <div className="bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800/80 rounded-lg p-2.5 text-[11px] space-y-1">
-              <span className="text-slate-800 dark:text-slate-300 font-medium block">
-                Standard Clarivate 20-Field Template:
-              </span>
-              <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
-                Generates SEQ ID NO, Organism (OS), Molecule Type (DNA/RNA/PRT), Feature (FT), Title/DE Line (max 72 chars), Keywords (KW), Disease /activity qualifiers, and Technology Domain.
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Generate rows above or import a CSV to begin indexing.
               </p>
-            </div>
+            )}
           </div>
-        </div>
+        </section>
       </div>
     </div>
   );

@@ -202,7 +202,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-100 dark:bg-[#090d16] text-slate-800 dark:text-slate-100 flex flex-col font-sans selection:bg-blue-600 selection:text-white transition-colors duration-150">
+    <div className="min-h-screen bg-[#f8fafc] dark:bg-[#0b0e14] text-slate-900 dark:text-slate-100 flex flex-col font-sans selection:bg-blue-600 selection:text-white transition-colors duration-150">
       {/* Navigation Bar */}
       <Navbar
         activeTab={activeTab}
@@ -219,22 +219,22 @@ export default function App() {
 
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed top-16 right-6 z-50 animate-in slide-in-from-top-2 fade-in duration-150">
+        <div className="fixed bottom-5 right-5 z-50 max-w-sm">
           <div
-            className={`px-3.5 py-2 rounded-lg shadow-xl border flex items-center gap-2 text-xs font-medium ${
+            className={`px-3.5 py-2.5 rounded-lg shadow-lg border flex items-center gap-2.5 text-xs font-medium ${
               toastMessage.type === 'success'
-                ? 'bg-white dark:bg-[#0e1726] border-emerald-300 dark:border-emerald-700/80 text-emerald-800 dark:text-emerald-200'
+                ? 'bg-white dark:bg-[#141923] border-slate-200 dark:border-slate-700/80 text-slate-900 dark:text-slate-100'
                 : toastMessage.type === 'warn'
-                ? 'bg-white dark:bg-[#1b140c] border-amber-300 dark:border-amber-700/80 text-amber-800 dark:text-amber-200'
-                : 'bg-white dark:bg-[#0f172a] border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200'
+                ? 'bg-white dark:bg-[#1a1610] border-amber-300 dark:border-amber-700/70 text-amber-900 dark:text-amber-200'
+                : 'bg-white dark:bg-[#141923] border-slate-200 dark:border-slate-700/80 text-slate-800 dark:text-slate-200'
             }`}
           >
             {toastMessage.type === 'success' ? (
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
             ) : toastMessage.type === 'warn' ? (
-              <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+              <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
             ) : (
-              <Info className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+              <Info className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
             )}
             <span>{toastMessage.text}</span>
           </div>
@@ -242,7 +242,7 @@ export default function App() {
       )}
 
       {/* Main Tab Content */}
-      <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
+      <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
         {activeTab === 'setup' && (
           <SetupTab
             termMap={termMap}
